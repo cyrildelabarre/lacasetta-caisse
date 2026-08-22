@@ -548,6 +548,70 @@ function cancelOnSheets(id, done) {
   document.body.appendChild(script);
 }
 
+// ── 📧 Facture par e-mail : file d'attente (même principe que les annulations) ─
+// Le client demande sa facture en caisse : on saisit son e-mail, la demande part
+// dans une file PERSISTANTE et est envoyée à Apps Script dès que le réseau (et la
+// vente elle-même, si pas encore synchronisée) sont disponibles. Le serveur
+// génère le PDF, l'envoie au client et tient la numérotation séquentielle dans
+// l'onglet « Factures » (voir handleInvoiceRequest dans apps-script.gs).
+function invoiceQueueKey()    { return isTestMode() ? 'pos_pending_invoices_test' : 'pos_pending_invoices'; }
+function getPendingInvoices() { return LS.get(invoiceQueueKey(), []); }
+
+function enqueueInvoice(id, email) {
+  // Une seule demande par vente : une nouvelle saisie remplace la précédente
+  // (le serveur, lui, réutilise le même numéro de facture pour un renvoi).
+  const q = getPendingInvoices().filter(x => x.id !== id);
+  q.push({ id: id, email: email, at: Date.now() });
+  LS.set(invoiceQueueKey(), q);
+}
+
+// Traite la file une demande à la fois ; une demande n'est retirée qu'après une
+// réponse DÉFINITIVE du serveur (envoyée, ou erreur non réparable). Hors ligne,
+// vente pas encore montée, jeton refusé : elle reste en file pour le prochain essai.
+let isFlushingInvoices = false;
+function flushPendingInvoices() {
+  if (isFlushingInvoices) return;
+  const q = getPendingInvoices();
+  if (!q.length || !sheetsUrl() || !sheetsToken()) return;
+  isFlushingInvoices = true;
+  const req = q[0];
+  fetch(withToken(sheetsUrl()), { method: 'POST', body: JSON.stringify({ invoice: { id: req.id, email: req.email } }) })
+    .then(r => r.text())
+    .then(t => { let j = null; try { j = JSON.parse(t); } catch (e) {} return j; })
+    .then(j => {
+      isFlushingInvoices = false;
+      if (!j) return;                                    // réponse illisible (HTML…) : réessai plus tard
+      if (j.error === 'unauthorized')  { notifyTokenRejected(); return; }
+      if (j.error === 'tx_not_found')  return;           // vente pas encore synchronisée : réessai après la remontée
+      // Envoyée, ou erreur définitive (vente annulée, e-mail refusé…) : on sort de la file
+      LS.set(invoiceQueueKey(), getPendingInvoices().filter(x => x.id !== req.id));
+      if (j.ok) showToast(`📧 Facture ${j.number || ''} envoyée à ${req.email}.`);
+      else showToast('⚠️ Facture non envoyée : ' + (j.error || 'erreur inconnue'));
+      flushPendingInvoices();
+    })
+    .catch(() => { isFlushingInvoices = false; });       // hors ligne : la demande attend le retour du réseau
+}
+
+// Bouton 📧 du Mémo : saisie de l'e-mail du client (prérempli si une demande
+// existait déjà pour cette vente), validation, puis mise en file.
+async function requestInvoice(txId) {
+  const tx = reportSource().find(t => String(t.id) === String(txId));
+  if (tx && tx.localOnly) {
+    showToast('🛡️ Vente créée sans jeton (jamais synchronisée) : facture impossible depuis cet appareil.');
+    return;
+  }
+  const prev  = getPendingInvoices().find(x => String(x.id) === String(txId));
+  const email = ((await posPrompt('📧 E-mail du client — la facture PDF partira automatiquement dès le WiFi', prev ? prev.email : '')) || '').trim();
+  if (!email) return;   // annulé ou vide
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showToast('⚠️ Adresse e-mail invalide — facture non programmée.');
+    return;
+  }
+  enqueueInvoice(String(txId), email);
+  showToast(`📧 Facture programmée pour ${email} — envoi automatique dès le réseau retrouvé.`);
+  flushPendingInvoices();
+}
+
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -2536,6 +2600,7 @@ function renderMemo() {
       <td class="${cls}" style="font-weight:700">${fmtEur(tx.total)}</td>
       <td class="memo-actions">${tx.cancelled ? '' : `
         <button class="btn-receipt-tx fx-new" data-id="${tx.id}" title="Afficher / imprimer le reçu client">🧾</button>
+        <button class="btn-invoice-tx" data-id="${tx.id}" title="Envoyer la facture par e-mail au client">📧</button>
         ${tx.refundOf ? '' : `
         <button class="btn-reopen-tx" data-id="${tx.id}" title="Rouvrir : ajouter des articles à cette vente">🔁 <span>Complément</span></button>
         <button class="btn-refund-tx" data-id="${tx.id}" title="Rembourser tout ou partie de cette vente">↩</button>`}
@@ -2565,6 +2630,9 @@ function renderMemo() {
   });
   tbody.querySelectorAll('.btn-receipt-tx').forEach(btn => {
     btn.addEventListener('click', e => { e.stopPropagation(); openReceipt(btn.dataset.id); });
+  });
+  tbody.querySelectorAll('.btn-invoice-tx').forEach(btn => {
+    btn.addEventListener('click', e => { e.stopPropagation(); requestInvoice(btn.dataset.id); });
   });
 }
 
@@ -4183,6 +4251,7 @@ window.addEventListener('online', () => {
   pullCatalogue();
   pullTemperatures();
   flushPendingCancels();
+  flushPendingInvoices();
   flushDirtyBackups();
 });
 
@@ -4193,12 +4262,15 @@ setInterval(() => {
   if (getTransactions().some(t => !t.synced && !t.localOnly)) syncToSheets();
   if (isCataloguePushPending()) pushCatalogue();
   if (getPendingCancels().length) flushPendingCancels();
+  if (getPendingInvoices().length) flushPendingInvoices();
   flushDirtyBackups();
   autoPullTemperatures();   // rattrape un pull de démarrage tombé hors ligne
 }, 15000);
 
 // Annulations restées en attente d'une session précédente (app fermée hors ligne)
 flushPendingCancels();
+// Factures restées en attente d'une session précédente (app fermée hors ligne)
+flushPendingInvoices();
 
 // Sync après chaque transaction validée
 const _origAddTransaction = addTransaction;

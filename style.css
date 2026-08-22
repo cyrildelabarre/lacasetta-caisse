@@ -1704,6 +1704,20 @@ body:not(.testmode) .fx-new { display: none !important; }
 .memo-table tbody tr.armed .btn-receipt-tx { display: none; }
 body:not(.testmode) .memo-actions .btn-receipt-tx { display: none !important; }
 
+/* ── 📧 Facture par e-mail (Mémo) : même famille visuelle que le reçu,
+      mais disponible en caisse réelle (pas de .fx-new) ── */
+.memo-actions .btn-invoice-tx {
+  display: inline-flex; align-items: center;
+  background: var(--olive-bg); color: var(--olive);
+  border: 1px solid var(--olive-light); border-radius: 10px;
+  padding: .3rem .55rem; font-size: .95rem; margin-right: .3rem;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background .15s, color .15s, transform .1s;
+}
+.memo-actions .btn-invoice-tx:hover { background: var(--olive); color: #fff; }
+.memo-actions .btn-invoice-tx:active { transform: scale(.97); }
+.memo-table tbody tr.armed .btn-invoice-tx { display: none; }
+
 .receipt-body {
   font-family: 'Courier New', monospace; font-size: .85rem; color: var(--dark);
   background: var(--white); padding: .3rem .2rem;
