@@ -2334,13 +2334,13 @@ function tokenOk(e) {
 // ⚠️ À COMPLÉTER avant la mise en service (mentions légales obligatoires) :
 const INVOICE_INFO = {
   company: 'La Casetta',
-  tagline: 'Food truck — pizzeria artisanale',
-  owner:   '',                                          // ex. « Émilie Martin »
+  tagline: 'Food Truck Ambulant',
+  owner:   'Clemence Bailly',                                          // ex. « Émilie Martin »
   address: '',                                          // adresse de l'entreprise
-  siret:   '',                                          // ⚠️ SIREN/SIRET : mention obligatoire
+  siret:   '105 285 886 000 13',                                          // ⚠️ SIREN/SIRET : mention obligatoire
   vat:     'TVA non applicable, art. 293 B du CGI',     // à adapter si assujettie à la TVA
   email:   '',                                          // adresse de réponse (vide = compte du script)
-  phone:   '',
+  phone:   '07 56 92 41 00',
   website: 'lacasetta.pizza',
 };
 
@@ -2474,7 +2474,9 @@ function buildInvoiceHtml(tx, number, email) {
     + '<div class="foot">' + esc(I.vat)
     + ' · Règlement : ' + esc(payFr) + ' le ' + d
     + (tx.location ? ' · Emplacement : ' + esc(tx.location) : '')
-    + '<br>Merci de votre confiance !</div>'
+    + '<br>Conditions de règlement : Paiement comptant à la livraison / au retrait'
+    + '<br>Indemnité forfaitaire pour frais de recouvrement : 40 € (art. L. 441-10 et D. 441-5 du code de commerce).'
+    + '<br>Merci pour votre confiance.</div>'
     + '</body></html>';
 }
 
