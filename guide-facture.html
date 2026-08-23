@@ -1,0 +1,187 @@
+<style>
+  :root{
+    --ground:#FAF5EF; --surface:#FFFFFF; --surface-2:#F3EBDF; --chip:#F5EDE3;
+    --ink:#241E1A; --muted:#8A7B6E; --hair:#E7DCCC;
+    --clay:#A5451A; --clay-ink:#8A3A14; --olive:#5E6F2D; --gold:#B87A1E; --danger:#B4472F;
+    --serif:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --pos-terra:#89310B; --pos-terra-bg:#fdf3ee; --pos-olive:#76894F; --pos-olive-bg:#f4f6ee; --pos-border:#e0e0e0;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --ground:#15100E; --surface:#201915; --surface-2:#241C17; --chip:#2C221B;
+    --ink:#F1E7DB; --muted:#A99A8C; --hair:#372B23;
+    --clay:#E0743E; --clay-ink:#F0B492; --olive:#A7BB74; --gold:#E0A852; --danger:#E68A6E;
+  }}
+  *{box-sizing:border-box}
+  .doc{background:var(--ground);color:var(--ink);font-family:var(--sans);line-height:1.55;padding:clamp(20px,4vw,44px);-webkit-font-smoothing:antialiased}
+  .head{border-bottom:2px solid var(--clay);padding-bottom:18px;margin-bottom:14px}
+  .brand{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--clay);font-weight:700;margin:0}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,4.5vw,42px);line-height:1.03;margin:.25em 0 .1em;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;margin:0;max-width:56ch}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 30px}
+  .toc a{font-size:12.5px;text-decoration:none;color:var(--clay-ink);background:var(--chip);border:1px solid var(--hair);border-radius:999px;padding:5px 12px}
+  .task{background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:20px 22px;margin-bottom:20px;break-inside:avoid}
+  .task h2{font-family:var(--serif);font-size:21px;font-weight:600;margin:0 0 2px;display:flex;align-items:center;gap:12px}
+  .task h2 .ic{width:34px;height:34px;flex:none;border-radius:9px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:18px}
+  .task .when{font-size:12.5px;color:var(--muted);margin:0 0 16px 46px}
+  ol{list-style:none;counter-reset:s;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+  ol li{counter-increment:s;display:flex;gap:14px;align-items:flex-start}
+  ol li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--clay);color:#fff;
+    font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;font-variant-numeric:tabular-nums}
+  ol li .txt{font-size:14px;padding-top:2px}
+  ol li .txt b{font-weight:600}
+  .chip{display:inline-block;background:var(--chip);border:1px solid var(--hair);border-radius:6px;padding:1px 8px;font-size:13px;font-weight:600;color:var(--clay-ink);white-space:nowrap}
+  .note{margin-top:14px;font-size:12.5px;color:var(--olive);background:var(--surface-2);border-left:3px solid var(--olive);border-radius:0 8px 8px 0;padding:8px 12px}
+  .warn{border-left-color:var(--danger);color:var(--danger)}
+  .foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--hair);font-size:12.5px;color:var(--muted)}
+
+  /* ── « Captures d'écran » : reproductions fidèles de l'interface de la caisse ── */
+  .shot{margin:14px 0 4px 40px;max-width:560px}
+  .shot .frame{background:#fff;border:1px solid var(--pos-border);border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08);color:#1e1e1e;font-size:13px}
+  .shot .cap{font-size:12px;color:var(--muted);margin:6px 2px 0;font-style:italic}
+  .pos-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #f0f0f0;flex-wrap:wrap}
+  .pos-btn{display:inline-flex;align-items:center;gap:4px;border-radius:10px;padding:6px 9px;font-size:14px;border:1px solid var(--pos-border);background:#fff;white-space:nowrap}
+  .pos-btn.invoice{background:var(--pos-olive-bg);color:var(--pos-olive);border-color:#8fa05e;font-weight:600}
+  .pos-btn.pill{background:var(--pos-olive-bg);color:var(--pos-olive);border-color:#8fa05e}
+  .halo{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
+  .pos-badge{background:#e3f2fd;color:#1565c0;border-radius:12px;padding:2px 8px;font-size:11.5px;font-weight:600}
+  .pos-modal{padding:18px;display:flex;flex-direction:column;gap:10px}
+  .pos-modal h4{margin:0;font-size:14.5px}
+  .pos-input{border:1px solid var(--pos-border);border-radius:7px;padding:8px 10px;font-size:13.5px;color:#555;background:#fff}
+  .pos-actions{display:flex;gap:8px;justify-content:flex-end}
+  .pos-primary{background:var(--pos-terra);color:#fff;border:none;border-radius:7px;padding:8px 16px;font-weight:600;font-size:13px}
+  .pos-ghost{background:none;border:1px solid var(--pos-border);border-radius:7px;padding:8px 14px;color:#555;font-size:13px}
+  .pos-toast{background:#1e1e1e;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;margin:10px;display:inline-block}
+  .sheet-tbl{width:100%;border-collapse:collapse;font-size:11.5px}
+  .sheet-tbl th{background:var(--pos-terra);color:#fff;padding:5px 7px;text-align:left;font-weight:600}
+  .sheet-tbl td{padding:5px 7px;border-bottom:1px solid #f0f0f0;white-space:nowrap}
+  @media print{
+    :root{--ground:#fff;--surface:#fff;--surface-2:#F4EDE3;--ink:#231D19;--muted:#6B5F54;--hair:#D8CCBD;--clay:#93400F;--clay-ink:#7A3410;--chip:#F4EDE3}
+    @page{margin:11mm}.doc{padding:0}.task{break-inside:avoid}.toc{display:none}
+    ol li::before,.task h2 .ic,.sheet-tbl th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+
+<div class="doc">
+  <header class="head">
+    <p class="brand">🍕 La Casetta · Caisse</p>
+    <h1>Envoyer une facture par e-mail</h1>
+    <p class="sub">Un client demande sa facture ? Tout se fait en 3 touches depuis le Mémo du jour — même sans réseau : la facture part toute seule dès que le WiFi revient.</p>
+  </header>
+
+  <nav class="toc">
+    <a href="#t1">1 · Trouver la vente</a>
+    <a href="#t2">2 · Saisir l'e-mail</a>
+    <a href="#t3">3 · Ce qui se passe ensuite</a>
+    <a href="#t4">4 · Renvoyer / corriger</a>
+    <a href="#t5">5 · Suivi dans Google Sheets</a>
+    <a href="#t6">6 · Réglages (administrateur)</a>
+  </nav>
+
+  <section class="task" id="t1">
+    <h2><span class="ic">🔎</span> Trouver la vente et toucher 📧</h2>
+    <p class="when">Quand le client demande sa facture — juste après l'encaissement, ou plus tard dans la journée.</p>
+    <ol>
+      <li><div class="txt">Ouvre l'onglet <span class="chip">Mémo du jour</span> (la vente qui vient d'être encaissée est en haut de la liste).</div></li>
+      <li><div class="txt">Repère la ligne de la vente (heure, articles, montant), puis touche le bouton <b>📧</b> à droite de la ligne.</div></li>
+    </ol>
+    <div class="shot">
+      <div class="frame">
+        <div class="pos-row">
+          <span style="color:#8A7B6E">19:42</span>
+          <span style="flex:1;min-width:180px">🍕 Pizza Regina ×2, 🍕 Margherita ×1, 🥤 Boisson ×2</span>
+          <span class="pos-badge">💳 Carte</span>
+          <b>38,50&nbsp;€</b>
+        </div>
+        <div class="pos-row" style="border-bottom:none;justify-content:flex-end">
+          <span class="pos-btn invoice halo">📧</span>
+          <span class="pos-btn pill">🔁 <span style="font-size:12px">Complément</span></span>
+          <span class="pos-btn">↩</span>
+          <span class="pos-btn">📝</span>
+        </div>
+      </div>
+      <p class="cap">La ligne de vente dans le Mémo — le bouton 📧 (entouré) lance l'envoi de facture.</p>
+    </div>
+    <p class="note">La date en haut du Mémo permet de retrouver une vente d'un <b>jour précédent</b> : la facture peut être demandée après coup, ce n'est jamais trop tard.</p>
+  </section>
+
+  <section class="task" id="t2">
+    <h2><span class="ic">⌨️</span> Saisir l'e-mail du client</h2>
+    <p class="when">C'est ici (et seulement ici) qu'on entre l'information client.</p>
+    <ol>
+      <li><div class="txt">Demande son adresse e-mail au client et tape-la dans le champ. <b>Vérifie l'orthographe</b> en la relisant à voix haute (« clemence point bailly, arobase… »).</div></li>
+      <li><div class="txt">Touche <span class="chip">Valider</span>. Si l'adresse est mal formée, la caisse refuse et affiche « ⚠️ Adresse e-mail invalide » : rien n'est programmé, recommence.</div></li>
+    </ol>
+    <div class="shot">
+      <div class="frame">
+        <div class="pos-modal">
+          <h4>📧 E-mail du client — la facture PDF partira automatiquement dès le WiFi</h4>
+          <div class="pos-input">clemence.bailly@email.fr</div>
+          <div class="pos-actions"><span class="pos-ghost">Annuler</span><span class="pos-primary">Valider</span></div>
+        </div>
+      </div>
+      <p class="cap">La fenêtre de saisie : une seule information à entrer, l'adresse e-mail.</p>
+    </div>
+    <p class="note">Seul l'e-mail est demandé : la facture reprend automatiquement les articles, le montant et le mode de paiement de la vente. Le nom du client n'apparaît pas sur la facture (c'est l'adresse e-mail qui identifie le destinataire).</p>
+  </section>
+
+  <section class="task" id="t3">
+    <h2><span class="ic">📡</span> Ce qui se passe ensuite (rien à faire)</h2>
+    <p class="when">Avec ou sans réseau au moment de la demande.</p>
+    <ol>
+      <li><div class="txt"><b>Immédiatement</b> : la caisse confirme que la demande est enregistrée.</div></li>
+      <li><div class="txt"><b>Dès que le WiFi est là</b> (tout de suite, ou le soir en rentrant) : la facture PDF est générée, numérotée et envoyée. Une seconde confirmation s'affiche.</div></li>
+    </ol>
+    <div class="shot">
+      <div class="frame" style="background:var(--pos-terra-bg)">
+        <div class="pos-toast">📧 Facture programmée pour clemence.bailly@email.fr — envoi automatique dès le réseau retrouvé.</div>
+        <div class="pos-toast">📧 Facture 2026-0001 envoyée à clemence.bailly@email.fr.</div>
+      </div>
+      <p class="cap">Les deux messages, dans l'ordre : à la saisie, puis à l'envoi réel.</p>
+    </div>
+    <p class="note">La demande <b>survit à la fermeture de l'app</b> : iPad éteint, service terminé — elle repartira au prochain démarrage avec du réseau. Aucune facture ne se perd.</p>
+    <p class="note warn">Si la vente vient d'être encaissée <b>hors ligne</b>, la facture attend que la vente elle-même soit montée dans Google Sheets (automatique aussi) : les deux partent dans le bon ordre, sans intervention.</p>
+  </section>
+
+  <section class="task" id="t4">
+    <h2><span class="ic">🔁</span> Renvoyer une facture ou corriger l'adresse</h2>
+    <p class="when">Adresse mal saisie, client qui ne trouve pas l'e-mail, deuxième destinataire…</p>
+    <ol>
+      <li><div class="txt">Retouche <b>📧</b> sur la même vente : l'adresse précédente est <b>préremplie</b>, corrige-la ou remplace-la.</div></li>
+      <li><div class="txt">Valide : la facture repart. <b>Le numéro de facture ne change pas</b> — une vente = un seul numéro, même en cas de renvoi (obligation légale, et le suivi note « renvoi »).</div></li>
+    </ol>
+  </section>
+
+  <section class="task" id="t5">
+    <h2><span class="ic">📊</span> Suivre les factures dans Google Sheets</h2>
+    <p class="when">Pour la comptabilité — tout est archivé automatiquement.</p>
+    <ol>
+      <li><div class="txt">Ouvre le classeur Google Sheets de la caisse : un onglet <span class="chip">Factures</span> se crée tout seul à la première facture.</div></li>
+      <li><div class="txt">Chaque ligne = un envoi : numéro, date de la vente, vente d'origine, e-mail, montant, date d'envoi (les renvois sont marqués).</div></li>
+    </ol>
+    <div class="shot">
+      <div class="frame">
+        <table class="sheet-tbl">
+          <tr><th>Numéro</th><th>Date vente</th><th>ID vente</th><th>E-mail client</th><th>Total</th><th>Envoyée le</th></tr>
+          <tr><td>2026-0001</td><td>22/08/2026</td><td>k7x2m9</td><td>clemence.bailly@email.fr</td><td>38,50</td><td>22/08/2026 21:04</td></tr>
+          <tr><td>2026-0001</td><td>22/08/2026</td><td>k7x2m9</td><td>c.bailly@travail.fr</td><td>38,50</td><td>23/08/2026 09:12 (renvoi)</td></tr>
+          <tr><td>2026-0002</td><td>23/08/2026</td><td>p3q8r1</td><td>marc.durand@email.fr</td><td>24,00</td><td>23/08/2026 13:45</td></tr>
+        </table>
+      </div>
+      <p class="cap">L'onglet « Factures » : numérotation séquentielle sans trou, remise à 0001 chaque année.</p>
+    </div>
+  </section>
+
+  <section class="task" id="t6">
+    <h2><span class="ic">🛠️</span> Réglages — une seule fois (administrateur)</h2>
+    <p class="when">À faire par Cyril avant la première vraie facture.</p>
+    <ol>
+      <li><div class="txt">Dans l'éditeur Apps Script, ouvrir <span class="chip">apps-script.gs</span> et remplir le bloc <b>INVOICE_INFO</b> (début de la section « 📧 FACTURES PAR E-MAIL ») : nom de la gérante, adresse, <b>SIRET (obligatoire)</b>, régime TVA, e-mail de réponse, téléphone.</div></li>
+      <li><div class="txt"><span class="chip">Déployer</span> ▸ <span class="chip">Gérer les déploiements</span> ▸ ✏️ ▸ <b>Version : Nouvelle version</b> ▸ Déployer — sans cette étape, la caisse appelle encore l'ancien code.</div></li>
+      <li><div class="txt">Tester : encaisser une vente en <b>mode formation</b> n'envoie pas de vraie facture prod ; pour un test réel, s'envoyer une facture à sa propre adresse puis vérifier l'onglet Factures.</div></li>
+    </ol>
+    <p class="note warn">Cas où la caisse refuse poliment : vente <b>annulée</b> (pas de facture possible), vente créée <b>sans jeton</b> sur l'appareil (jamais synchronisée), adresse e-mail invalide. Le message à l'écran explique chaque fois pourquoi.</p>
+  </section>
+
+  <footer class="foot">📌 Guide facture · La Casetta · mis à jour avec la fonctionnalité (août 2026). Imprimable : les couleurs des écrans sont conservées à l'impression.</footer>
+</div>
