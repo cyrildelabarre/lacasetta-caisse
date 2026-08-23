@@ -2335,7 +2335,7 @@ function tokenOk(e) {
 const INVOICE_INFO = {
   company: 'La Casetta',
   tagline: 'Food Truck Ambulant',
-  owner:   'Clemence Bailly',                                          // ex. « Émilie Martin »
+  owner:   'Clémence Bailly',                                          // ex. « Émilie Martin »
   address: '',                                          // adresse de l'entreprise
   siret:   '105 285 886 000 13',                                          // ⚠️ SIREN/SIRET : mention obligatoire
   vat:     'TVA non applicable, art. 293 B du CGI',     // à adapter si assujettie à la TVA
