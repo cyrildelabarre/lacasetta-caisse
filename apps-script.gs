@@ -2474,7 +2474,7 @@ function buildInvoiceHtml(tx, number, client) {
 
   const rows = (tx.lines || []).map((l, i) =>
     '<tr' + (i % 2 ? ' class="alt"' : '') + '><td>' + esc(l.name) + '</td>'
-    + '<td class="c">' + l.qty + '</td>'
+    + '<td class="r">' + l.qty + '</td>'
     + '<td class="r">' + eurFr(l.price) + '</td>'
     + '<td class="r">' + eurFr(l.subtotal) + '</td></tr>'
   ).join('');
@@ -2495,6 +2495,7 @@ function buildInvoiceHtml(tx, number, client) {
     + '.items{width:100%;margin-top:4px}'
     + '.items th{text-align:left;font-size:10.5px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;'
     +          'color:#89310B;padding:0 8px 6px;border-bottom:2px solid #89310B}'
+    + '.items th.r{text-align:right}'   // sinon « .items th » (plus spécifique que « .r ») garde l'en-tête à gauche
     + '.items td{padding:7px 8px;border-bottom:1px solid #f0eae5}'
     + '.items tr.alt td{background:#faf7f4}'
     + '.tot{width:100%;margin-top:2px}'
@@ -2517,7 +2518,7 @@ function buildInvoiceHtml(tx, number, client) {
     + '<td><span class="label">Facturé à</span>' + clientLines.join('<br>') + '</td>'
     + '</tr></table>'
     // Détail
-    + '<table class="items"><tr><th>Désignation</th><th class="c">Qté</th>'
+    + '<table class="items"><tr><th>Désignation</th><th class="r">Qté</th>'
     + '<th class="r">PU TTC</th><th class="r">Total TTC</th></tr>'
     + rows + '</table>'
     // Total
