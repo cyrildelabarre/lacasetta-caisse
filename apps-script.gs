@@ -2346,10 +2346,14 @@ const INVOICE_INFO = {
 
 function invoicesSheet(ss) {
   let sh = ss.getSheetByName('Factures');
+  const HEADER = ['Numéro', 'Date vente', 'ID vente', 'E-mail client', 'Total', 'Envoyée le', 'Client', 'Entreprise'];
   if (!sh) {
     sh = ss.insertSheet('Factures');
-    sh.appendRow(['Numéro', 'Date vente', 'ID vente', 'E-mail client', 'Total', 'Envoyée le']);
+    sh.appendRow(HEADER);
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < HEADER.length) {
+    // Feuille créée avant l'ajout des colonnes Client / Entreprise : on complète l'en-tête.
+    sh.getRange(1, 1, 1, HEADER.length).setValues([HEADER]);
   }
   return sh;
 }
@@ -2377,8 +2381,14 @@ function eurFr(n) {
 function handleInvoiceRequest(ss, req) {
   const out = obj => ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-  const id    = String((req && req.id) || '');
-  const email = String((req && req.email) || '').trim();
+  const id        = String((req && req.id) || '');
+  const email     = String((req && req.email) || '').trim();
+  const client = {
+    firstName: String((req && req.firstName) || '').trim(),
+    lastName:  String((req && req.lastName)  || '').trim(),
+    company:   String((req && req.company)   || '').trim(),
+    email:     email,
+  };
   if (!id || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return out({ ok: false, error: 'demande invalide' });
 
   // La vente doit déjà être dans le Sheet : sinon « tx_not_found » et l'iPad
@@ -2400,30 +2410,32 @@ function handleInvoiceRequest(ss, req) {
   const isNew = !number;
   if (isNew) number = nextInvoiceNumber(sh);
 
-  const pdf = Utilities.newBlob(buildInvoiceHtml(tx, number, email), 'text/html', 'facture.html')
+  const pdf = Utilities.newBlob(buildInvoiceHtml(tx, number, client), 'text/html', 'facture.html')
     .getAs('application/pdf')
     .setName('Facture-' + number + '-' + INVOICE_INFO.company.replace(/\s+/g, '') + '.pdf');
 
   MailApp.sendEmail({
     to: email,
     subject: 'Votre facture n° ' + number + ' — ' + INVOICE_INFO.company,
-    htmlBody: buildInvoiceEmailBody(tx, number),
+    htmlBody: buildInvoiceEmailBody(tx, number, client),
     attachments: [pdf],
     name: INVOICE_INFO.company,
     replyTo: INVOICE_INFO.email || undefined,
   });
 
+  const fullName = (client.firstName + ' ' + client.lastName).trim();
   const sent = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + (isNew ? '' : ' (renvoi)');
-  sh.appendRow([number, tx.date ? new Date(tx.date) : '', tx.id, email, tx.total, sent]);
+  sh.appendRow([number, tx.date ? new Date(tx.date) : '', tx.id, email, tx.total, sent, fullName, client.company]);
   return out({ ok: true, number: number });
 }
 
 // Corps de l'e-mail (le détail complet est dans le PDF joint).
-function buildInvoiceEmailBody(tx, number) {
+function buildInvoiceEmailBody(tx, number, client) {
   const I = INVOICE_INFO;
   const d = tx.date ? Utilities.formatDate(new Date(tx.date), TZ, 'dd/MM/yyyy') : '';
   const payFr = { especes: 'espèces', carte: 'carte bancaire', mixte: 'espèces + carte' }[tx.method] || tx.method;
-  return '<p>Bonjour,</p>'
+  const hello = client && client.firstName ? 'Bonjour ' + client.firstName + ',' : 'Bonjour,';
+  return '<p>' + hello + '</p>'
     + '<p>Merci pour votre commande du ' + d + (tx.location ? ' au food truck ' + I.company + ' (' + tx.location + ')' : '') + '.</p>'
     + '<p>Vous trouverez en pièce jointe votre facture n° <b>' + number + '</b> d\'un montant de <b>'
     + eurFr(tx.total) + '</b>, réglée par ' + payFr + '.</p>'
@@ -2434,47 +2446,87 @@ function buildInvoiceEmailBody(tx, number) {
 }
 
 // Modèle HTML de la facture, converti en PDF par getAs('application/pdf').
-function buildInvoiceHtml(tx, number, email) {
+// Mise en page à base de <table> (le moteur PDF de Google ne gère pas flexbox)
+// et une échelle typographique VOLONTAIREMENT réduite à 4 tailles cohérentes :
+//   22px marque · 14px titres/total · 12.5px corps · 10.5px mentions.
+function buildInvoiceHtml(tx, number, client) {
   const I = INVOICE_INFO;
+  client = client || {};
   const d = tx.date ? Utilities.formatDate(new Date(tx.date), TZ, 'dd/MM/yyyy') : '';
   const payFr = { especes: 'espèces', carte: 'carte bancaire', mixte: 'espèces + carte' }[tx.method] || tx.method;
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const rows = (tx.lines || []).map(l =>
-    '<tr><td>' + esc(l.name) + '</td><td style="text-align:center">' + l.qty + '</td>'
-    + '<td style="text-align:right">' + eurFr(l.price) + '</td>'
-    + '<td style="text-align:right">' + eurFr(l.subtotal) + '</td></tr>'
+
+  // Bloc client : entreprise (gras) puis « Prénom Nom », puis e-mail. On n'affiche
+  // que les lignes renseignées, l'e-mail étant toujours présent.
+  const fullName = ((client.firstName || '') + ' ' + (client.lastName || '')).trim();
+  const clientLines = [];
+  if (client.company) clientLines.push('<b>' + esc(client.company) + '</b>');
+  if (fullName)       clientLines.push(esc(fullName));
+  clientLines.push('<span class="muted">' + esc(client.email) + '</span>');
+
+  // Bloc émetteur.
+  const issuerLines = ['<b>' + esc(I.company) + '</b>' + (I.owner ? ' — ' + esc(I.owner) : '')];
+  if (I.address) issuerLines.push(esc(I.address));
+  if (I.siret)   issuerLines.push('SIRET ' + esc(I.siret));
+  if (I.phone)   issuerLines.push('Tél. ' + esc(I.phone));
+  if (I.email)   issuerLines.push(esc(I.email));
+  if (I.website) issuerLines.push(esc(I.website));
+
+  const rows = (tx.lines || []).map((l, i) =>
+    '<tr' + (i % 2 ? ' class="alt"' : '') + '><td>' + esc(l.name) + '</td>'
+    + '<td class="c">' + l.qty + '</td>'
+    + '<td class="r">' + eurFr(l.price) + '</td>'
+    + '<td class="r">' + eurFr(l.subtotal) + '</td></tr>'
   ).join('');
+
   return '<html><head><meta charset="UTF-8"><style>'
-    + 'body{font-family:Arial,sans-serif;font-size:12px;color:#222;margin:36px}'
-    + 'h1{font-size:20px;color:#89310B;margin:0}'
-    + '.head{display:table;width:100%;border-bottom:2px solid #89310B;padding-bottom:8px}'
-    + '.head>div{display:table-cell;vertical-align:bottom}'
-    + '.muted{color:#777}.right{text-align:right}'
-    + 'table.items{width:100%;border-collapse:collapse;margin-top:14px}'
-    + 'table.items td,table.items th{padding:5px 4px;border-bottom:1px solid #eee}'
-    + 'table.items th{text-align:left;color:#777;font-weight:normal;font-size:11px}'
-    + '.total td{border-top:1.5px solid #89310B;border-bottom:none;font-weight:bold;font-size:14px}'
-    + '.foot{margin-top:22px;font-size:10px;color:#999}'
+    + 'body{font-family:Arial,Helvetica,sans-serif;font-size:12.5px;line-height:1.5;color:#333;margin:42px}'
+    + '.brand{font-size:22px;font-weight:bold;color:#89310B;letter-spacing:.3px}'
+    + '.tagline{color:#888;margin-top:1px}'
+    + '.doc{font-size:14px;font-weight:bold;color:#333}'
+    + '.muted{color:#888}.r{text-align:right}.c{text-align:center}'
+    + 'table{border-collapse:collapse}'
+    + '.head{width:100%;margin-bottom:22px}'
+    + '.head td{vertical-align:top}'
+    + '.parties{width:100%;margin-bottom:24px}'
+    + '.parties td{vertical-align:top;width:50%;padding-right:18px}'
+    + '.label{font-size:10.5px;font-weight:bold;text-transform:uppercase;letter-spacing:.6px;color:#89310B;'
+    +        'border-bottom:1px solid #e7ddd6;padding-bottom:3px;margin-bottom:6px;display:block}'
+    + '.items{width:100%;margin-top:4px}'
+    + '.items th{text-align:left;font-size:10.5px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;'
+    +          'color:#89310B;padding:0 8px 6px;border-bottom:2px solid #89310B}'
+    + '.items td{padding:7px 8px;border-bottom:1px solid #f0eae5}'
+    + '.items tr.alt td{background:#faf7f4}'
+    + '.tot{width:100%;margin-top:2px}'
+    + '.tot td{padding:10px 8px}'
+    + '.tot .lbl{text-align:right;font-size:14px;font-weight:bold}'
+    + '.tot .amt{text-align:right;font-size:14px;font-weight:bold;color:#89310B;width:120px}'
+    + '.foot{margin-top:30px;padding-top:12px;border-top:1px solid #e7ddd6;font-size:10.5px;color:#999;line-height:1.6}'
     + '</style></head><body>'
-    + '<div class="head"><div><h1>' + esc(I.company) + '</h1>'
-    + '<div class="muted">' + esc(I.tagline) + '</div></div>'
-    + '<div class="right"><b>Facture n° ' + esc(number) + '</b><br>'
-    + '<span class="muted">Date : ' + d + ' · Réglée (' + esc(payFr) + ')</span></div></div>'
-    + '<table style="width:100%;margin-top:12px"><tr>'
-    + '<td><b>Émetteur</b><br>' + esc(I.company) + (I.owner ? ' — ' + esc(I.owner) : '')
-    + (I.address ? '<br>' + esc(I.address) : '')
-    + (I.siret ? '<br>SIRET ' + esc(I.siret) : '')
-    + (I.email ? '<br>' + esc(I.email) : '') + '</td>'
-    + '<td class="right" style="vertical-align:top"><b>Client</b><br>' + esc(email) + '</td></tr></table>'
-    + '<table class="items"><tr><th>Désignation</th><th style="text-align:center">Qté</th>'
-    + '<th style="text-align:right">PU TTC</th><th style="text-align:right">Total TTC</th></tr>'
-    + rows
-    + '<tr class="total"><td colspan="3" class="right">Total TTC</td>'
-    + '<td class="right" style="color:#89310B">' + eurFr(tx.total) + '</td></tr></table>'
+    // En-tête : marque à gauche, bloc facture à droite
+    + '<table class="head"><tr>'
+    + '<td><div class="brand">' + esc(I.company) + '</div>'
+    +     '<div class="tagline">' + esc(I.tagline) + '</div></td>'
+    + '<td class="r"><div class="doc">Facture n° ' + esc(number) + '</div>'
+    +     '<div class="muted">Date : ' + d + '</div>'
+    +     '<div class="muted">Réglée par ' + esc(payFr) + '</div></td>'
+    + '</tr></table>'
+    // Émetteur / Client
+    + '<table class="parties"><tr>'
+    + '<td><span class="label">Émetteur</span>' + issuerLines.join('<br>') + '</td>'
+    + '<td><span class="label">Facturé à</span>' + clientLines.join('<br>') + '</td>'
+    + '</tr></table>'
+    // Détail
+    + '<table class="items"><tr><th>Désignation</th><th class="c">Qté</th>'
+    + '<th class="r">PU TTC</th><th class="r">Total TTC</th></tr>'
+    + rows + '</table>'
+    // Total
+    + '<table class="tot"><tr><td class="lbl">Total TTC</td><td class="amt">' + eurFr(tx.total) + '</td></tr></table>'
+    // Mentions légales
     + '<div class="foot">' + esc(I.vat)
     + ' · Règlement : ' + esc(payFr) + ' le ' + d
     + (tx.location ? ' · Emplacement : ' + esc(tx.location) : '')
-    + '<br>Conditions de règlement : Paiement comptant à la livraison / au retrait'
+    + '<br>Conditions de règlement : paiement comptant à la livraison / au retrait.'
     + '<br>Indemnité forfaitaire pour frais de recouvrement : 40 € (art. L. 441-10 et D. 441-5 du code de commerce).'
     + '<br>Merci pour votre confiance.</div>'
     + '</body></html>';

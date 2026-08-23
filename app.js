@@ -559,11 +559,12 @@ function cancelOnSheets(id, done) {
 function invoiceQueueKey()    { return isTestMode() ? 'pos_pending_invoices_test' : 'pos_pending_invoices'; }
 function getPendingInvoices() { return LS.get(invoiceQueueKey(), []); }
 
-function enqueueInvoice(id, email) {
+function enqueueInvoice(id, client) {
   // Une seule demande par vente : une nouvelle saisie remplace la précédente
   // (le serveur, lui, réutilise le même numéro de facture pour un renvoi).
   const q = getPendingInvoices().filter(x => x.id !== id);
-  q.push({ id: id, email: email, at: Date.now() });
+  q.push({ id: id, email: client.email, firstName: client.firstName,
+           lastName: client.lastName, company: client.company, at: Date.now() });
   LS.set(invoiceQueueKey(), q);
 }
 
@@ -577,7 +578,9 @@ function flushPendingInvoices() {
   if (!q.length || !sheetsUrl() || !sheetsToken()) return;
   isFlushingInvoices = true;
   const req = q[0];
-  fetch(withToken(sheetsUrl()), { method: 'POST', body: JSON.stringify({ invoice: { id: req.id, email: req.email } }) })
+  fetch(withToken(sheetsUrl()), { method: 'POST', body: JSON.stringify({ invoice: {
+      id: req.id, email: req.email,
+      firstName: req.firstName || '', lastName: req.lastName || '', company: req.company || '' } }) })
     .then(r => r.text())
     .then(t => { let j = null; try { j = JSON.parse(t); } catch (e) {} return j; })
     .then(j => {
@@ -594,23 +597,51 @@ function flushPendingInvoices() {
     .catch(() => { isFlushingInvoices = false; });       // hors ligne : la demande attend le retour du réseau
 }
 
-// Bouton 📧 du Mémo : saisie de l'e-mail du client (prérempli si une demande
-// existait déjà pour cette vente), validation, puis mise en file.
+// Modal de saisie facture : e-mail (obligatoire) + prénom / nom / entreprise
+// (facultatifs). Renvoie { email, firstName, lastName, company } ou null si annulé.
+// Valide l'e-mail sur place (message d'erreur dans le modal, pas de fermeture).
+function posInvoicePrompt(prev) {
+  return new Promise(resolve => {
+    const ov      = document.getElementById('modal-invoice');
+    const email   = document.getElementById('inv-email');
+    const first   = document.getElementById('inv-firstname');
+    const last    = document.getElementById('inv-lastname');
+    const company = document.getElementById('inv-company');
+    const err     = document.getElementById('inv-error');
+    const ok      = document.getElementById('btn-inv-ok');
+    const cancel  = document.getElementById('btn-inv-cancel');
+    prev = prev || {};
+    email.value   = prev.email     || '';
+    first.value   = prev.firstName || '';
+    last.value    = prev.lastName  || '';
+    company.value = prev.company   || '';
+    err.textContent = '';
+    const done = v => { ov.classList.remove('open'); ov.onclick = ok.onclick = cancel.onclick = null; resolve(v); };
+    ok.onclick = () => {
+      const e = email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { err.textContent = '⚠️ Adresse e-mail invalide.'; email.focus(); return; }
+      done({ email: e, firstName: first.value.trim(), lastName: last.value.trim(), company: company.value.trim() });
+    };
+    cancel.onclick = () => done(null);
+    ov.onclick     = ev => { if (ev.target === ov) done(null); };
+    ov.classList.add('open');
+    setTimeout(() => email.focus(), 50);
+  });
+}
+
+// Bouton 📧 du Mémo : saisie de l'e-mail + identité du client (prérempli si une
+// demande existait déjà pour cette vente), validation, puis mise en file.
 async function requestInvoice(txId) {
   const tx = reportSource().find(t => String(t.id) === String(txId));
   if (tx && tx.localOnly) {
     showToast('🛡️ Vente créée sans jeton (jamais synchronisée) : facture impossible depuis cet appareil.');
     return;
   }
-  const prev  = getPendingInvoices().find(x => String(x.id) === String(txId));
-  const email = ((await posPrompt('📧 E-mail du client — la facture PDF partira automatiquement dès le WiFi', prev ? prev.email : '')) || '').trim();
-  if (!email) return;   // annulé ou vide
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showToast('⚠️ Adresse e-mail invalide — facture non programmée.');
-    return;
-  }
-  enqueueInvoice(String(txId), email);
-  showToast(`📧 Facture programmée pour ${email} — envoi automatique dès le réseau retrouvé.`);
+  const prev   = getPendingInvoices().find(x => String(x.id) === String(txId));
+  const client = await posInvoicePrompt(prev);
+  if (!client) return;   // annulé
+  enqueueInvoice(String(txId), client);
+  showToast(`📧 Facture programmée pour ${client.email} — envoi automatique dès le réseau retrouvé.`);
   flushPendingInvoices();
 }
 

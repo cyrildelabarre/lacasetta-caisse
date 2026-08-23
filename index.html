@@ -618,6 +618,33 @@
     </div>
   </div>
 
+  <!-- Modal saisie facture (e-mail + identité du client) -->
+  <div class="modal-overlay" id="modal-invoice">
+    <div class="modal modal-sm">
+      <h3>📧 Facture par e-mail</h3>
+      <label for="inv-email">E-mail du client <span class="req">*</span></label>
+      <input type="email" id="inv-email" inputmode="email" autocomplete="email" placeholder="client@exemple.com">
+      <div class="field-row">
+        <div>
+          <label for="inv-firstname">Prénom</label>
+          <input type="text" id="inv-firstname" autocomplete="given-name" placeholder="Facultatif">
+        </div>
+        <div>
+          <label for="inv-lastname">Nom</label>
+          <input type="text" id="inv-lastname" autocomplete="family-name" placeholder="Facultatif">
+        </div>
+      </div>
+      <label for="inv-company">Entreprise <span class="opt">si applicable</span></label>
+      <input type="text" id="inv-company" autocomplete="organization" placeholder="Facultatif">
+      <p class="modal-hint">La facture PDF partira automatiquement dès le WiFi retrouvé.</p>
+      <p class="pin-modal-error" id="inv-error"></p>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btn-inv-cancel">Annuler</button>
+        <button class="btn-primary" id="btn-inv-ok">Programmer l'envoi</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal changement de PIN -->
   <div class="modal-overlay" id="modal-pin">
     <div class="modal modal-sm">
