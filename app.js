@@ -653,7 +653,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.classList.add('active');
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
     if (btn.dataset.tab === 'memo') { renderMemo(); autoLoadSheets(); }
-    if (btn.dataset.tab === 'reporting') { renderReporting(); autoLoadSheets(); }
+    if (btn.dataset.tab === 'reporting') { reportStart.value = todayISO(); reportEnd.value = todayISO(); renderReporting(); autoLoadSheets(); }
     if (btn.dataset.tab === 'dashboard') { renderDashboard(); autoLoadSheets(); }
     if (btn.dataset.tab === 'horaires') { renderHoraires(); }
     if (btn.dataset.tab === 'clients') { renderClients(); autoLoadSheets(); }
@@ -3404,7 +3404,6 @@ function loadFromSheets(opts) {
     rerenderActive();
     return;
   }
-  const firstLoad = !reportTransactions;
   const cbName = '__sheetsCb' + Date.now();
   let script;
   reportLoading = true;
@@ -3424,11 +3423,9 @@ function loadFromSheets(opts) {
     if (!data || !data.ok || !Array.isArray(data.transactions)) { fail('Réponse invalide de Google Sheets.'); return; }
     reportTransactions = data.transactions;
     reportLoadedAt = Date.now();
-    // Ne cadre les dates du rapport sur tout l'historique qu'au tout premier chargement.
-    if (firstLoad) {
-      const days = data.transactions.map(t => localDayOf(t.date)).sort();
-      if (days.length) { reportStart.value = days[0]; reportEnd.value = days[days.length - 1]; }
-    }
+    // La période par défaut reste « aujourd'hui » (fixée à l'ouverture de l'onglet) :
+    // on ne l'élargit plus à tout l'historique au premier chargement. L'utilisateur
+    // garde le filtre de dates pour remonter aussi loin qu'il veut.
     const n = data.transactions.length, mot = 'vente' + (n > 1 ? 's' : '');
     src.textContent = `Source : Google Sheets · ${n} ${mot}`;
     rerenderActive();
