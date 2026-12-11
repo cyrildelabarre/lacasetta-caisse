@@ -1238,7 +1238,8 @@ function renderTempTabs() {
     `<span class="temp-enc-item${tempEditMode ? ' editing' : ''}">` +
       `<button class="temp-enc-tab${e.id === tempEnc ? ' active' : ''}" data-enc="${e.id}">${encIcon(e.type)} ${escapeHtml(e.name)}</button>` +
       (tempEditMode
-        ? `<button class="temp-enc-del" data-enc="${e.id}" title="Supprimer cette enceinte">×</button>` +
+        ? `<button class="temp-enc-ren" data-enc="${e.id}" title="Renommer cette enceinte">✏️</button>` +
+          `<button class="temp-enc-del" data-enc="${e.id}" title="Supprimer cette enceinte">×</button>` +
           `<span class="temp-enc-move">` +
             `<button class="temp-enc-mv" data-enc="${e.id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Déplacer à gauche">◀</button>` +
             `<button class="temp-enc-mv" data-enc="${e.id}" data-dir="1" ${i === list.length - 1 ? 'disabled' : ''} title="Déplacer à droite">▶</button>` +
@@ -1247,6 +1248,7 @@ function renderTempTabs() {
     '</span>'
   ).join('') + '<button class="temp-enc-add" id="temp-enc-add" title="Ajouter une enceinte">＋</button>';
   wrap.querySelectorAll('.temp-enc-tab').forEach(b => b.addEventListener('click', () => { tempEnc = b.dataset.enc; loadTempInto(); }));
+  wrap.querySelectorAll('.temp-enc-ren').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); renameEnclosure(b.dataset.enc); }));
   wrap.querySelectorAll('.temp-enc-del').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deleteEnclosure(b.dataset.enc); }));
   wrap.querySelectorAll('.temp-enc-mv').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); moveEnclosure(b.dataset.enc, +b.dataset.dir); }));
   document.getElementById('temp-enc-add').addEventListener('click', openAddEnclosure);
@@ -1587,6 +1589,37 @@ document.getElementById('btn-temp-edit').addEventListener('click', () => {
   tempEditMode = !tempEditMode;
   renderTempTabs();
 });
+// Renomme une enceinte sans perdre ses relevés : l'id reste identique (les clés
+// « id|mois » des relevés locaux ne bougent pas), seul le nom change. Côté cloud,
+// on demande au serveur de renommer l'onglet correspondant pour éviter un doublon
+// au prochain rapatriement (le pull apparie les enceintes par nom).
+async function renameEnclosure(id) {
+  const e = encById(id);
+  if (!e) return;
+  const oldName = e.name;
+  const name = ((await posPrompt('🌡️ Nouveau nom de l\'enceinte', oldName)) || '').trim();
+  if (!name || name === oldName) return;                 // annulé ou inchangé
+  if (getEnclosures().some(x => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) {
+    showToast('⚠️ Une autre enceinte porte déjà ce nom.');
+    return;
+  }
+  const list = getEnclosures().map(x => x.id === id ? { ...x, name } : x);
+  saveEnclosures(list);
+  loadTempInto();
+  showToast(`Enceinte renommée « ${name} ».`);
+
+  // Renommage de l'onglet cloud (prod only, si jeton). Best-effort : si l'enceinte
+  // n'a jamais été synchronisée, le serveur répond « rien à faire » sans erreur.
+  if (!isTestMode() && sheetsToken()) {
+    fetch(withToken(PROD_SHEETS_URL), {
+      method: 'POST',
+      body: JSON.stringify({ tempRename: { from: oldName, to: name } }),
+    })
+      .then(r => r.json())
+      .then(j => { if (j && j.error === 'name_taken') showToast('⚠️ Renommé localement, mais un onglet « ' + name + ' » existe déjà sur le Sheet.'); })
+      .catch(() => {});                                  // hors ligne : le prochain push créera simplement l'onglet au nouveau nom
+  }
+}
 async function deleteEnclosure(id) {
   const e = encById(id);
   if (!e) return;

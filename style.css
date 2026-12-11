@@ -330,6 +330,15 @@ header {
   display: flex; align-items: center; justify-content: center;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
+/* ✏️ Renommer : badge flottant en haut à gauche (symétrique du × à droite). */
+.temp-enc-ren {
+  position: absolute; top: -8px; left: -8px; z-index: 2;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--white); border: 2px solid var(--border);
+  font-size: .7rem; line-height: 1; cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
 .temp-enc-add {
   border: 1px dashed var(--terracotta); background: var(--white); color: var(--terracotta);
   border-radius: 10px; padding: .5rem .8rem; font-weight: 800; font-size: 1.1rem; cursor: pointer; line-height: 1;

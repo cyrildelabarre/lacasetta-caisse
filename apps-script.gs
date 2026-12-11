@@ -2311,7 +2311,7 @@ function getAnnotationsBackup(ss) {
 // Tant que la propriété POS_TOKEN n'existe pas, l'accès reste ouvert
 // (compatibilité : rien ne casse avant que tu aies fait les deux étapes).
 function setupToken() {
-  const TOKEN = 'COLLE_ICI_TON_JETON';
+  const TOKEN = 'LaCasetta252525';
   PropertiesService.getScriptProperties().setProperty('POS_TOKEN', TOKEN);
   Logger.log('Jeton enregistré dans les Script Properties. Efface la valeur ci-dessus, redéploie, puis saisis le même jeton sur chaque iPad (☰ ▸ 🛡️ Jeton Google Sheets).');
 }
@@ -2580,6 +2580,14 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Renommage d'une enceinte : l'onglet « 🌡️ <ancien> » est renommé « 🌡️ <nouveau> »
+    // (les relevés suivent le même onglet → aucun doublon au prochain rapatriement).
+    if (data && !Array.isArray(data) && data.tempRename) {
+      const r = renameTempSheet(ss, data.tempRename.from, data.tempRename.to);
+      return ContentService.createTextOutput(JSON.stringify(r))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     // Sauvegarde des fiches clients (fidélité) — onglet « 👤 Clients ».
     if (data && !Array.isArray(data) && data.clientsSync) {
       const n = saveClientsBackup(ss, data.clientsSync);
@@ -2723,6 +2731,20 @@ const TEMP_HEADERS = ['Date', 'Température (°C)', 'Initiales', 'Type', 'Mis à
 function tempSheetName(name) {
   const clean = String(name || 'Enceinte').replace(/[:\\\/?*\[\]]/g, ' ').trim().slice(0, 90);
   return '🌡️ ' + (clean || 'Enceinte');
+}
+
+// Renomme l'onglet d'une enceinte (« 🌡️ <from> » → « 🌡️ <to> ») en conservant
+// tous les relevés. Sans onglet source (enceinte jamais synchronisée) : rien à
+// faire, succès. Si l'onglet cible existe déjà : refus (collision de noms).
+function renameTempSheet(ss, from, to) {
+  const fromName = tempSheetName(from);
+  const toName   = tempSheetName(to);
+  if (fromName === toName) return { ok: true, renamed: false };
+  const src = ss.getSheetByName(fromName);
+  if (!src) return { ok: true, renamed: false };          // jamais synchronisée : rien à renommer
+  if (ss.getSheetByName(toName)) return { ok: false, error: 'name_taken' };
+  src.setName(toName);
+  return { ok: true, renamed: true };
 }
 
 // Enregistre les températures quotidiennes d'une enceinte dans son propre onglet.
