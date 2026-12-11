@@ -3444,6 +3444,7 @@ function renderReporting() {
   const txs   = txsForRange(start, end);
 
   renderFinancier(txs, start, end);
+  renderPizzasDuJour(txs);
   renderPizzasVendues(txs);
   renderTopArticles(txs, true);
   renderTopArticles(txs, false);
@@ -3633,6 +3634,24 @@ function pizzaSizeCounts(txs) {
     else c[size] += l.qty;
   }));
   return c;
+}
+
+// Module « Pizzas du jour » (GPJ = Grandes Pizzas du Jour, PPJ = Petites Pizzas
+// du Jour) : suit la période du filtre. Par défaut la période est « aujourd'hui »
+// (fixée à l'ouverture de l'onglet Reporting), donc on voit les chiffres du jour ;
+// en élargissant le filtre, le module suit la période choisie.
+function renderPizzasDuJour(txs) {
+  const el = document.getElementById('report-pizzas-jour');
+  if (!el) return;
+  const c = pizzaSizeCounts(txs);
+  el.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi"><strong>${c.grande}</strong>Grandes (GPJ)</div>
+      <div class="kpi"><strong>${c.petite}</strong>Petites (PPJ)</div>
+      <div class="kpi"><strong>${c.grande + c.petite}</strong>Total</div>
+    </div>
+    ${c.offert ? `<p class="cap" style="margin-top:8px">+ ${c.offert} offerte${c.offert > 1 ? 's' : ''} (non comptée${c.offert > 1 ? 's' : ''})</p>` : ''}
+  `;
 }
 
 function renderPizzasVendues(txs) {
