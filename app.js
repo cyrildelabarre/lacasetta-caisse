@@ -653,7 +653,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.classList.add('active');
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
     if (btn.dataset.tab === 'memo') { renderMemo(); autoLoadSheets(); }
-    if (btn.dataset.tab === 'reporting') { reportStart.value = todayISO(); reportEnd.value = todayISO(); renderReporting(); autoLoadSheets(); }
+    if (btn.dataset.tab === 'reporting') { reportStart.value = todayISO(); reportEnd.value = todayISO(); topArticlesExpanded = false; renderReporting(); autoLoadSheets(); }
     if (btn.dataset.tab === 'dashboard') { renderDashboard(); autoLoadSheets(); }
     if (btn.dataset.tab === 'horaires') { renderHoraires(); }
     if (btn.dataset.tab === 'clients') { renderClients(); autoLoadSheets(); }
@@ -3690,19 +3690,32 @@ function articleStats(txs) {
   return Object.values(map).sort((a, b) => b.qty - a.qty);
 }
 
+const TOP_ARTICLES_DEFAULT = 8;        // nombre d'articles affichés quand replié
+let topArticlesExpanded = false;       // « Voir plus » : affiche TOUT le classement
+
+// Les transactions de la période actuellement filtrée (utilisé par « Voir plus »
+// pour re-rendre sans tout recalculer l'onglet).
+function currentReportTxs() {
+  return txsForRange(reportStart.value || todayISO(), reportEnd.value || todayISO());
+}
+
 function renderTopArticles(txs, top) {
   const stats = articleStats(txs);
   // « Moins vendus » exclut les lignes offertes (« … (offert) », 0 €) : ce sont
   // des cadeaux, pas des articles qui se vendent mal — elles squattaient le bas
   // du classement à chaque geste commercial ou pizza de fidélité.
   const base  = top ? stats : stats.filter(a => !isOffertLabel(a.name));
-  // Le flop exclut les articles déjà présents dans le top 8 : avec moins de
-  // 16 articles distincts, le même article apparaissait dans les deux listes.
-  const list  = top ? base.slice(0, 8) : base.slice(Math.max(8, base.length - 8)).reverse();
+  // Top : replié = 8 premiers, déplié (« Voir plus ») = tout le classement.
+  // Flop : les 8 derniers (hors articles déjà présents dans le top).
+  const list  = top
+    ? (topArticlesExpanded ? base : base.slice(0, TOP_ARTICLES_DEFAULT))
+    : base.slice(Math.max(8, base.length - 8)).reverse();
   const elId  = top ? 'report-top-articles' : 'report-bottom-articles';
   if (!stats.length) { document.getElementById(elId).innerHTML = '<p class="empty-msg">Aucune donnée</p>'; return; }
   if (!list.length)  { document.getElementById(elId).innerHTML = '<p class="empty-msg">Tous les articles vendus figurent déjà dans le top.</p>'; return; }
-  document.getElementById(elId).innerHTML = `
+  const reste = top ? base.length - TOP_ARTICLES_DEFAULT : 0;   // articles cachés quand replié
+  const el = document.getElementById(elId);
+  el.innerHTML = `
     <table class="report-table">
       <thead><tr><th>Article</th><th>Qté</th><th>CA</th></tr></thead>
       <tbody>${list.map(a => `
@@ -3713,7 +3726,16 @@ function renderTopArticles(txs, top) {
         </tr>`).join('')}
       </tbody>
     </table>
+    ${top && reste > 0
+      ? `<button class="btn-voir-plus" id="btn-top-voir-plus">${topArticlesExpanded ? '▲ Voir moins' : '▼ Voir plus (' + reste + ')'}</button>`
+      : ''}
   `;
+  if (top && reste > 0) {
+    el.querySelector('#btn-top-voir-plus').addEventListener('click', () => {
+      topArticlesExpanded = !topArticlesExpanded;
+      renderTopArticles(currentReportTxs(), true);
+    });
+  }
 }
 
 function renderPaiements(txs) {
