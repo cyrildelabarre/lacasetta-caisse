@@ -5008,3 +5008,67 @@ syncToSheets();      // sync des ventes au démarrage
 pullCatalogue();     // récupère le catalogue partagé au démarrage
 pullTemperatures();  // récupère les relevés de température (comme les ventes)
 if (_suppMerged) pushCatalogue();  // propage la fusion au cloud
+
+// ── Tirer vers le bas pour recharger (pull-to-refresh maison) ──────────────────
+// Sur Android en mode PWA « plein écran », le geste natif de rechargement
+// n'existe pas (pas de barre de navigateur), et de toute façon la page elle-même
+// ne défile jamais (position:fixed + overflow:hidden) : seuls des conteneurs
+// internes défilent. On recrée donc le geste : tirer vers le bas depuis le HAUT
+// du contenu affiche un indicateur ↻ et, au relâchement passé le seuil, recharge.
+(function setupPullToRefresh() {
+  const TRIGGER = 66;          // tirage (px) à atteindre pour déclencher (~90px au doigt)
+  const MAX     = 120;         // tirage visuel maximal
+  const ind = document.createElement('div');
+  ind.id = 'ptr-indicator';
+  ind.innerHTML = '<span class="ptr-spin">↻</span>';
+  document.body.appendChild(ind);
+
+  let startY = 0, startX = 0, pulling = false, scroller = null, pull = 0;
+
+  // Conteneur défilant le plus proche qui a réellement du contenu à défiler.
+  function scrollableAncestor(el) {
+    while (el && el !== document.body && el.nodeType === 1) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+  function setPull(px) {
+    pull = px;
+    ind.style.transform = 'translateX(-50%) translateY(' + (px ? px : -48) + 'px)';
+    ind.style.opacity   = px ? Math.min(px / TRIGGER, 1) : 0;
+    ind.classList.toggle('ptr-ready', px >= TRIGGER);
+  }
+  setPull(0);
+
+  document.addEventListener('touchstart', e => {
+    pulling = false;
+    if (e.touches.length !== 1) return;
+    if (document.querySelector('.modal-overlay.open')) return;   // pas pendant un modal
+    scroller = scrollableAncestor(e.target);
+    if (scroller && scroller.scrollTop > 0) return;              // pas au sommet → scroll normal
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    pulling = true;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (!pulling) return;
+    const dy = e.touches[0].clientY - startY;
+    const dx = e.touches[0].clientX - startX;
+    if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) { setPull(0); pulling = false; return; }  // vers le haut / geste horizontal
+    if (scroller && scroller.scrollTop > 0) { setPull(0); pulling = false; return; }       // le conteneur s'est mis à défiler
+    setPull(Math.min(dy * 0.75, MAX));
+    if (e.cancelable) e.preventDefault();   // bloque le rebond natif pendant qu'on tire
+  }, { passive: false });
+
+  function end() {
+    if (!pulling) return;
+    pulling = false;
+    if (pull >= TRIGGER) { ind.classList.add('ptr-loading'); setTimeout(() => location.reload(), 150); }
+    else setPull(0);
+  }
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', () => { pulling = false; setPull(0); });
+})();
