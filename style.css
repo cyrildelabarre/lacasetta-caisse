@@ -100,7 +100,8 @@ body {
   background: var(--light);
   color: var(--dark);
   height: 100vh;       /* repli pour les vieux navigateurs */
-  height: 100dvh;      /* hauteur « dynamique » : se réduit quand la barre d'URL de Safari/Chrome est visible → le bouton Valider reste à l'écran */
+  height: 100dvh;      /* hauteur « dynamique » : se réduit quand la barre d'URL de Safari/Chrome est visible */
+  height: 100svh;      /* « petite » hauteur de viewport (barre système/d'outils affichée) : tient TOUJOURS dans la zone visible, même juste après un rechargement sur Android → le bouton Valider reste à l'écran */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1314,6 +1315,10 @@ body.testmode header { box-shadow: inset 0 -3px 0 #e0a93a; }
      de quoi afficher total + paiement + bouton Valider (les lignes défilent). */
   .ticket-panel { max-height: 50vh; max-height: max(50dvh, 300px); }
   .report-grid { grid-template-columns: 1fr 1fr; }
+  /* Portrait (tablette/téléphone) : garantit une marge basse même si la barre
+     système Android ne rapporte pas d'inset (env() = 0) → le libellé du bouton
+     Valider n'est jamais collé au bord inférieur / masqué par la barre. */
+  .btn-validate { padding-bottom: calc(.9rem + max(env(safe-area-inset-bottom), .6rem)); }
 }
 
 /* iPad mini et petites tablettes */
